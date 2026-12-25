@@ -49,13 +49,10 @@ export function writePwaDisplayPreference(preference: PwaDisplayPreference) {
   window.dispatchEvent(new CustomEvent(PWA_DISPLAY_MODE_CHANGED_EVENT, { detail: preference }));
 }
 
-/** Preserve the upstream default: mobile browsers request fullscreen unless Edge or explicitly disabled. */
+/** Mobile browsers (Edge included) request fullscreen unless the user chose to show the system status bar. */
 export function shouldRequestPwaFullscreen(): boolean {
-  if (typeof document === "undefined" || typeof navigator === "undefined") return false;
-  const preference = readPwaDisplayPreference(document.cookie);
-  if (preference === "standalone") return false;
-  if (preference === "fullscreen") return true;
-  return !/Edg/i.test(navigator.userAgent);
+  if (typeof document === "undefined") return false;
+  return readPwaDisplayPreference(document.cookie) !== "standalone";
 }
 
 export function getRuntimePwaDisplayMode(): RuntimePwaDisplayMode {

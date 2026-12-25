@@ -5,15 +5,12 @@ import { readPwaDisplayPreference } from "@/lib/pwa-display-mode";
 
 export const runtime = "nodejs";
 
-// Edge's installed PWA renders the top status-bar area as a solid (black) band in
-// `standalone` mode instead of showing the native status bar. Serving `minimal-ui`
-// + a light theme_color brings the native status bar (clock/battery/signal) back —
-// but ONLY for Edge, so Chrome/others keep the fully immersive `standalone` look.
-// The manifest is fetched per browser at install time, so UA sniffing here works.
-// Takes effect only on (re)install.
-//
-// An explicit cookie can override the install mode. With no cookie, keep the
-// upstream behavior so existing installs and users are not silently changed.
+// Never serve `minimal-ui`: Android browsers (Edge in particular) draw a title bar
+// for it with the app name, the site URL and a "⋮" menu above the page.
+// The default manifest is immersive fullscreen in every browser. The "显示系统状态栏"
+// setting stores a cookie that switches to `standalone`, which keeps the system
+// status bar but still has no browser title bar.
+// Browsers read this at install time, so installed apps need a (re)install.
 export function GET(request: NextRequest) {
   const ua = request.headers.get("user-agent") || "";
   const isEdge = /Edg/i.test(ua);
@@ -28,18 +25,12 @@ export function GET(request: NextRequest) {
     : preference === "standalone"
       ? {
           ...baseManifest,
-          display: isEdge ? "minimal-ui" : "standalone",
-          display_override: isEdge ? ["minimal-ui", "standalone"] : ["standalone", "minimal-ui"],
+          display: "standalone",
+          display_override: ["standalone"],
+          // Edge paints the status-bar area with theme_color; keep it light, not black.
           ...(isEdge ? { theme_color: "#f8f7f2" } : {}),
         }
-      : isEdge
-        ? {
-            ...baseManifest,
-            display: "minimal-ui",
-            display_override: ["minimal-ui", "standalone"],
-            theme_color: "#f8f7f2",
-          }
-        : baseManifest;
+      : baseManifest;
 
   return new NextResponse(JSON.stringify(manifest), {
     headers: {
